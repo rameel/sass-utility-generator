@@ -21,13 +21,21 @@ function compile(source, breakpoints, media_queries) {
     ? ` with (${settings.join(", ")})`
     : "";
 
-  return compile_sass(
+  const warnings = [];
+  const result = compile_sass(
     `@use "utility-generator" as utilities${configuration};\n${source}`,
     {
       loadPaths: [project_root],
       style: "expanded",
+      logger: {
+        warn: message => warnings.push(message),
+      },
     },
-  ).css.trim();
+  );
+
+  // Users see Sass warnings, including new deprecations, in their own builds
+  assert.deepEqual(warnings, []);
+  return result.css.trim();
 }
 
 function expected_media_variant(variant, query) {
