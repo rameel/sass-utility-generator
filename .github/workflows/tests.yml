@@ -15,8 +15,15 @@ concurrency:
 jobs:
   test:
     if: ${{ !github.event.pull_request.draft }}
-    name: Tests
+    name: Tests (Sass ${{ matrix.sass }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # "lockfile" uses the version from pnpm-lock.yaml. The other version is the minimum
+        # supported one and must match peerDependencies in package.json and the README.
+        sass: [lockfile, 1.71.0]
 
     steps:
       - name: Checkout
@@ -37,6 +44,12 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Install Sass ${{ matrix.sass }}
+        if: matrix.sass != 'lockfile'
+        run: pnpm add -D "sass@$SASS_VERSION"
+        env:
+          SASS_VERSION: ${{ matrix.sass }}
 
       - name: Test
         run: pnpm test
