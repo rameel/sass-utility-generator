@@ -56,6 +56,9 @@ npx sass --load-path=node_modules/@ramstack/sass-utility-generator src/styles.sc
 @use "utility-generator" as utilities;
 ```
 
+For manual installation, copy `_utility-generator.scss` next to your stylesheet
+and use `@use "./utility-generator" as utilities;`.
+
 The examples below use the first import form.
 
 ## Quick start
