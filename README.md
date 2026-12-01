@@ -7,7 +7,7 @@ for states like hover, group states, media queries, and responsive breakpoints.
 
 ## Requirements
 
-This package requires [Dart Sass](https://sass-lang.com/dart-sass/).
+This package requires [Dart Sass](https://sass-lang.com/dart-sass/) 1.71.0 or later.
 You can use either `sass` or `sass-embedded`.
 
 ## Installation
@@ -24,7 +24,7 @@ In Vite and other tools with Sass package support, import it by name:
 @use "@ramstack/sass-utility-generator" as utilities;
 ```
 
-For the Dart Sass CLI (1.71.0+), add `pkg:` to the import and enable the
+For the Dart Sass CLI, add `pkg:` to the import and enable the
 [Node.js package importer](https://sass-lang.com/documentation/cli/dart-sass/#pkg-importer-node):
 
 ```scss

@@ -1,2 +1,5 @@
 allowBuilds:
   '@parcel/watcher': true
+
+# The optional sass-embedded peer is for package users; development uses sass only.
+autoInstallPeers: false
