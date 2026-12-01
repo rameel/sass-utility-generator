@@ -7,10 +7,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rameel/sass-utility-generator.git"
+    "url": "git+https://github.com/rameel/ramstack.sass-utility-generator.git"
   },
-  "homepage": "https://github.com/rameel/sass-utility-generator#readme",
-  "bugs": "https://github.com/rameel/sass-utility-generator/issues",
+  "homepage": "https://github.com/rameel/ramstack.sass-utility-generator#readme",
+  "bugs": "https://github.com/rameel/ramstack.sass-utility-generator/issues",
   "keywords": [
     "sass",
     "scss",
