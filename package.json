@@ -1,16 +1,16 @@
 {
   "name": "@ramstack/sass-utility-generator",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A Sass utility class generator with support for options and variants.",
   "type": "module",
   "author": "rameel <rameel-b@hotmail.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rameel/sass-utility-generator.git"
+    "url": "git+https://github.com/rameel/ramstack.sass-utility-generator.git"
   },
-  "homepage": "https://github.com/rameel/sass-utility-generator#readme",
-  "bugs": "https://github.com/rameel/sass-utility-generator/issues",
+  "homepage": "https://github.com/rameel/ramstack.sass-utility-generator#readme",
+  "bugs": "https://github.com/rameel/ramstack.sass-utility-generator/issues",
   "keywords": [
     "sass",
     "scss",
@@ -34,7 +34,19 @@
     "build:samples": "npm run clean:samples && sass --no-source-map samples:samples/css",
     "test": "node --test"
   },
+  "peerDependencies": {
+    "sass": ">=1.71.0",
+    "sass-embedded": ">=1.71.0"
+  },
+  "peerDependenciesMeta": {
+    "sass": {
+      "optional": true
+    },
+    "sass-embedded": {
+      "optional": true
+    }
+  },
   "devDependencies": {
-    "sass": "^1.104.0"
+    "sass": "^1.108.2"
   }
 }

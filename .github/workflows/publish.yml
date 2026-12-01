@@ -13,7 +13,7 @@ permissions:
 jobs:
   publish:
     name: Publish
-    if: github.repository == 'rameel/sass-utility-generator'
+    if: github.repository == 'rameel/ramstack.sass-utility-generator'
     runs-on: ubuntu-latest
 
     steps:
@@ -46,13 +46,15 @@ jobs:
       - name: Test (prepublish check)
         run: pnpm test
 
-      - name: Publish package
-        run: |
-          npm_tag=$(node -p "require('./package.json').version.split('+')[0].includes('-') ? 'beta' : 'latest'")
-          npm publish --tag "$npm_tag"
-
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
+
+      # Publishing goes last: npm never accepts the same version again, so a failed
+      # run can be restarted only if nothing has been published yet.
+      - name: Publish package
+        run: |
+          npm_tag=$(node -p "require('./package.json').version.split('+')[0].includes('-') ? 'beta' : 'latest'")
+          npm publish --access public --tag "$npm_tag"
