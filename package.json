@@ -1,6 +1,6 @@
 {
   "name": "@ramstack/sass-utility-generator",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A Sass utility class generator with support for options and variants.",
   "type": "module",
   "author": "rameel <rameel-b@hotmail.com>",
