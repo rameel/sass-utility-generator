@@ -268,53 +268,10 @@ $-media-map: -create-media-queries-map() !default;
     @error "variants() must be included inside a selector.";
   }
 
-  $media-queries: ();
-
-  // The current selector is always included as the base variant
-  $selectors: (&);
-
-  @each $variant in $variants {
-    $media: map.get($-media-map, $variant);
-
-    @if not $media {
-      // Add a state or group variant alongside the base selector
-      $s: -append-variant(&, $variant);
-      $selectors: list.join($selectors, $s);
-    }
-    @else if meta.type-of($media) == "string" {
-      $media-queries: map.set($media-queries, $variant, $media);
-    }
-    @else {
-      $media-queries: map.merge($media-queries, $media);
-    }
-  }
-
-  @at-root #{$selectors} {
+  // A null option leaves the selector unchanged,
+  // so a single null option emits the variants of the selector itself
+  @include -options((null: null), $variants...) using ($k, $v) {
     @content;
-  }
-
-  @if list.length($media-queries) {
-    @each $key, $value in $media-queries {
-      @if $key != "print" {
-        @media #{$value} {
-          $s: -append-variant($selectors, $key, /* $is-media-query: */ true);
-          @at-root #{$s} {
-            @content;
-          }
-        }
-      }
-    }
-  }
-
-  // Print starts from the base selector because interactive states
-  // do not apply to printed output
-  @if map.has-key($media-queries, "print") {
-    @media print {
-      $s: -append-variant(&, "print", true);
-      @at-root #{$s} {
-        @content;
-      }
-    }
   }
 }
 
