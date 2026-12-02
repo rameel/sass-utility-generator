@@ -127,6 +127,38 @@ test("group variants combine with media variants", () => {
   );
 });
 
+test("media variants named with group- only add a class prefix", () => {
+  const actual = compile(
+    `
+      .x {
+        @include utilities.variants(responsive, group-landscape) {
+          color: red;
+        }
+      }
+    `,
+    "(group-sm: 400px)",
+    `(group-landscape: "(orientation: landscape)")`,
+  );
+
+  assert.equal(
+    actual,
+    String.raw`.x {
+  color: red;
+}
+
+@media (min-width: 400px) {
+  .group-sm\:x {
+    color: red;
+  }
+}
+@media (orientation: landscape) {
+  .group-landscape\:x {
+    color: red;
+  }
+}`,
+  );
+});
+
 test("built-in media variants generate their query and class prefix", () => {
   const variants = new Map([
     ["light", "(prefers-color-scheme: light)"],

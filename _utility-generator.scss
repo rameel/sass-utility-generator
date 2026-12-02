@@ -148,7 +148,17 @@ $-media-map: -create-media-queries-map() !default;
   @return $result;
 }
 
-@function -append-variant($selectors, $variant, $is-media-query: false) {
+// Prefixes the target class of each selector with a variant name
+// Media variants use this directly; state and group variants build on it
+//
+// @selectors The list of selectors to modify
+// @variant   The variant name to use as a prefix
+// @returns   The list of modified selectors
+//
+// @example
+// $selector: -prefix-targets(".class", "md");         -->  ".md\:class"
+// $selector: -prefix-targets(".parent .child", "md"); -->  ".parent .md\:child"
+@function -prefix-targets($selectors, $variant) {
   $result: ();
 
   @each $selector in $selectors {
@@ -160,28 +170,43 @@ $-media-map: -create-media-queries-map() !default;
     }
 
     // Prefix the target class with the escaped variant separator
-    //    .class -> .focus\:class
-    $target: string.insert($target, "#{$variant}\\:", 2);
+    $selector: list.set-nth($selector, -1, string.insert($target, "#{$variant}\\:", 2));
+    $result: list.append($result, $selector, comma);
+  }
+
+  @return $result;
+}
+
+// Applies a state or group variant to the target class of each selector
+//
+// @selectors The list of selectors to modify
+// @variant   The state or group variant name
+// @returns   The list of modified selectors
+//
+// @example
+// $selector: -append-variant(".class", "focus");       -->  ".focus\:class:focus"
+// $selector: -append-variant(".class", "group-hover"); -->  ".group:hover .group-hover\:class"
+@function -append-variant($selectors, $variant) {
+  $result: ();
+
+  @each $selector in -prefix-targets($selectors, $variant) {
+    $target: list.nth($selector, -1);
 
     @if string.index($variant, "group-") == 1 {
-      // Replace the target with the group state
-      //    .cls           -> .group:hover
-      //    .parent .child -> .parent .group:hover
+      // Replace the prefixed target with the group state
+      //    .group-hover\:cls           -> .group:hover
+      //    .parent .group-hover\:child -> .parent .group:hover
       $selector: list.set-nth($selector, -1, ".group:#{string.slice($variant, 7)}");
 
       // Append the prefixed target as a descendant of the group
-      //    .group:hover         -> .group-hover\:cls
+      //    .group:hover         -> .group:hover .group-hover\:cls
       //    .parent .group:hover -> .parent .group:hover .group-hover\:child
       $selector: list.append($selector, $target);
     }
     @else {
-      @if not $is-media-query {
-        // State variants add a pseudo-class; media variants only add a prefix
-        //    .focus\:class:focus
-        $target: $target + ":" + $variant;
-      }
-
-      $selector: list.set-nth($selector, -1, $target);
+      // State variants add a pseudo-class
+      //    .focus\:class -> .focus\:class:focus
+      $selector: list.set-nth($selector, -1, $target + ":" + $variant);
     }
 
     $result: list.append($result, $selector, comma);
@@ -247,7 +272,7 @@ $-media-map: -create-media-queries-map() !default;
   @each $media-key, $media-query in map.remove($media-queries, print) {
     @media #{$media-query} {
       @each $k, $rule in $map {
-        $s: -append-variant(map.get($rule, selectors), $media-key, true);
+        $s: -prefix-targets(map.get($rule, selectors), $media-key);
         @at-root #{$s} {
           @content($k, map.get($rule, value));
         }
@@ -261,7 +286,7 @@ $-media-map: -create-media-queries-map() !default;
     @media print {
       @each $k, $v in $options {
         $s: -option-selectors(&, $k);
-        $s: -append-variant($s, "print", true);
+        $s: -prefix-targets($s, "print");
 
         @at-root #{$s} {
           @content($k, $v);
