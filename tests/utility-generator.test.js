@@ -480,6 +480,39 @@ test("options preserves list values in responsive variants", () => {
   );
 });
 
+test("options passes paired list values to media variants", () => {
+  const actual = compile(
+    `
+      .order {
+        @include utilities.options((first -1, last 9999), responsive) using ($key, $value) {
+          order: $value;
+        }
+      }
+    `,
+    "(phone: 400px)",
+  );
+
+  assert.equal(
+    actual,
+    String.raw`.order-first {
+  order: -1;
+}
+
+.order-last {
+  order: 9999;
+}
+
+@media (min-width: 400px) {
+  .phone\:order-first {
+    order: -1;
+  }
+  .phone\:order-last {
+    order: 9999;
+  }
+}`,
+  );
+});
+
 test("options treats an empty key as an unsuffixed selector", () => {
   const actual = compile(`
     .text {

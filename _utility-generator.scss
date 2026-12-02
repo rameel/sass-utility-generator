@@ -220,23 +220,19 @@ $-media-map: -create-media-queries-map() !default;
       @content($k, $v);
     }
 
-    $map: map.set($map, $k, $list);
+    // Keep the value with the selectors: options given as a list of pairs
+    // cannot be looked up by key
+    $map: map.set($map, $k, (selectors: $list, value: $v));
   }
 
   @if list.length($media-queries) {
     @each $media-key, $media-query in $media-queries {
       @if $media-key != "print" {
         @media #{$media-query} {
-          @each $k, $selectors in $map {
-            $s: -append-variant($selectors, $media-key, true);
+          @each $k, $rule in $map {
+            $s: -append-variant(map.get($rule, selectors), $media-key, true);
             @at-root #{$s} {
-              $v: null;
-
-              @if meta.type-of($options) == map {
-                $v: map.get($options, $k);
-              }
-
-              @content($k, $v);
+              @content($k, map.get($rule, value));
             }
           }
         }
