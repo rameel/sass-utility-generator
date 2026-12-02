@@ -570,6 +570,37 @@ test("root options uses map keys as complete class names", () => {
   );
 });
 
+test("root options emits media variants after all base rules", () => {
+  const actual = compile(
+    `
+      @include utilities.options((visible: visible, invisible: hidden), responsive) using ($key, $value) {
+        visibility: $value;
+      }
+    `,
+    "(phone: 400px)",
+  );
+
+  assert.equal(
+    actual,
+    String.raw`.visible {
+  visibility: visible;
+}
+
+.invisible {
+  visibility: hidden;
+}
+
+@media (min-width: 400px) {
+  .phone\:visible {
+    visibility: visible;
+  }
+  .phone\:invisible {
+    visibility: hidden;
+  }
+}`,
+  );
+});
+
 test("options combines pseudo, responsive, and print variants", () => {
   const actual = compile(
     `

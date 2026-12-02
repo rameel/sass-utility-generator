@@ -190,7 +190,26 @@ $-media-map: -create-media-queries-map() !default;
   @return $result;
 }
 
-@mixin -options($options, $variants...) {
+// Returns the selectors for an option
+// Inside a selector, the option name is appended to the target class,
+// at the root it is the complete class name
+//
+// @parent  The enclosing selector, or null at the root
+// @option  The option name
+// @returns The list of option selectors
+@function -option-selectors($parent, $option) {
+  @if $parent {
+    @return -append-option($parent, $option);
+  }
+
+  @if $option == null or $option == "" {
+    @error "Root options must use non-empty class names.";
+  }
+
+  @return selector.parse(".#{$option}");
+}
+
+@mixin options($options, $variants...) {
   $media-queries: ();
   $map: ();
 
@@ -206,7 +225,7 @@ $-media-map: -create-media-queries-map() !default;
   }
 
   @each $k, $v in $options {
-    $root: -append-option(&, $k);
+    $root: -option-selectors(&, $k);
     $list: ($root);
 
     @each $variant in $variants {
@@ -245,7 +264,7 @@ $-media-map: -create-media-queries-map() !default;
   @if map.has-key($media-queries, "print") {
     @media print {
       @each $k, $v in $options {
-        $s: -append-option(&, $k);
+        $s: -option-selectors(&, $k);
         $s: -append-variant($s, "print", true);
 
         @at-root #{$s} {
@@ -266,29 +285,8 @@ $-media-map: -create-media-queries-map() !default;
 
   // A null option leaves the selector unchanged,
   // so a single null option emits the variants of the selector itself
-  @include -options((null: null), $variants...) using ($k, $v) {
+  @include options((null: null), $variants...) using ($k, $v) {
     @content;
-  }
-}
-
-@mixin options($options, $variants...) {
-  @if & {
-    @include -options($options, $variants...) using ($k, $v) {
-      @content($k, $v);
-    }
-  }
-  @else {
-    @each $key, $value in $options {
-      @if $key == null or $key == "" {
-        @error "Root options must use non-empty class names.";
-      }
-
-      .#{$key} {
-        @include variants($variants...) {
-          @content($key, $value);
-        }
-      }
-    }
   }
 }
 
