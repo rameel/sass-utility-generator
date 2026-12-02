@@ -252,6 +252,10 @@ $-media-map: -create-media-queries-map();
     }
   }
 
+  // Print is emitted separately, after the other media queries
+  $print: map.has-key($media-queries, print);
+  $media-queries: map.remove($media-queries, print);
+
   @each $k, $v in $options {
     $root: -option-selectors(&, $k);
     $list: ($root);
@@ -268,11 +272,14 @@ $-media-map: -create-media-queries-map();
     }
 
     // Keep the value with the selectors: options given as a list of pairs
-    // cannot be looked up by key
-    $map: map.set($map, $k, (selectors: $list, value: $v));
+    // cannot be looked up by key. Each map.set copies the map,
+    // so skip it when there are no media queries to read it
+    @if list.length($media-queries) > 0 {
+      $map: map.set($map, $k, (selectors: $list, value: $v));
+    }
   }
 
-  @each $media-key, $media-query in map.remove($media-queries, print) {
+  @each $media-key, $media-query in $media-queries {
     @media #{$media-query} {
       @each $k, $rule in $map {
         $s: -prefix-targets(map.get($rule, selectors), $media-key);
@@ -285,7 +292,7 @@ $-media-map: -create-media-queries-map();
 
   // Print starts from the base selector because interactive states
   // do not apply to printed output
-  @if map.has-key($media-queries, "print") {
+  @if $print {
     @media print {
       @each $k, $v in $options {
         $s: -option-selectors(&, $k);
