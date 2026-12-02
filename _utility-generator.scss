@@ -16,6 +16,20 @@ $grid-breakpoints: (
 
 $custom-media-queries: () !default;
 
+// Returns the value if it is a map
+// An empty configuration `()` is a list in Sass, so it is accepted as an empty map
+//
+// @value   The configuration value
+// @name    The variable name for the error message
+// @returns The value
+@function -assert-map($value, $name) {
+  @if meta.type-of($value) != "map" and list.length($value) != 0 {
+    @error "#{$name} must be a map.";
+  }
+
+  @return $value;
+}
+
 @function -create-media-queries-map() {
   $map: (
     light: "(prefers-color-scheme: light)",
@@ -25,33 +39,26 @@ $custom-media-queries: () !default;
     contrast: "(prefers-contrast: more)",
     reduce: "(prefers-reduced-motion: reduce)",
     motion: "(prefers-reduced-motion: no-preference)",
-    print: "print"
+    print: "print",
+    // Filled from $grid-breakpoints below; listed here to reserve the name
+    responsive: ()
   );
 
-  @if meta.type-of($custom-media-queries) != "map" and list.length($custom-media-queries) != 0 {
-    @error "$custom-media-queries must be a map.";
-  }
-
-  @each $key, $value in $custom-media-queries {
-    @if map.has-key($map, $key) or $key == responsive {
+  @each $key, $value in -assert-map($custom-media-queries, "$custom-media-queries") {
+    @if map.has-key($map, $key) {
       @error "Custom media variant `#{$key}` conflicts with a built-in variant.";
     }
 
     @if meta.type-of($value) != "string" {
       @error "Custom media query `#{$key}` must be a string.";
     }
-
-    $map: map.set($map, $key, $value);
   }
 
+  $map: map.merge($map, $custom-media-queries);
   $responsive: ();
 
-  @if meta.type-of($grid-breakpoints) != "map" and list.length($grid-breakpoints) != 0 {
-    @error "$grid-breakpoints must be a map.";
-  }
-
-  @each $key, $value in $grid-breakpoints {
-    @if map.has-key($map, $key) or $key == responsive {
+  @each $key, $value in -assert-map($grid-breakpoints, "$grid-breakpoints") {
+    @if map.has-key($map, $key) {
       @error "Breakpoint `#{$key}` conflicts with a media variant.";
     }
 
@@ -76,12 +83,8 @@ $-media-map: -create-media-queries-map();
 // For example, `.button` is a simple-class target,
 // while `.button.active` and `.button:hover` are not
 @function -is-simple-class($selector) {
-  @if meta.type-of($selector) != "string" {
-    @return false;
-  }
-
-  $simple-selectors: selector.simple-selectors($selector);
-  @return list.length($simple-selectors) == 1 and string.index($selector, ".") == 1;
+  // A variant target without pseudo-classes is a single class
+  @return -is-variant-target($selector) and list.length(selector.simple-selectors($selector)) == 1;
 }
 
 // Returns whether the target can receive a variant prefix
@@ -114,12 +117,39 @@ $-media-map: -create-media-queries-map();
   @return true;
 }
 
+// Fails unless the target of each selector can receive a variant
+//
+// @selectors    The list of selectors to check
+// @simple-class Whether each target must be a single class without pseudo-classes
+// @returns      The selectors
+@function -assert-targets($selectors, $simple-class: false) {
+  @each $selector in $selectors {
+    // Sass stores each complex selector as a list; its last item is the target
+    $target: list.nth($selector, -1);
+    $valid: false;
+
+    @if $simple-class {
+      $valid: -is-simple-class($target);
+    }
+    @else {
+      $valid: -is-variant-target($target);
+    }
+
+    @if not $valid {
+      @error "Expected the final selector segment to be a single class, got `#{$target}`.";
+    }
+  }
+
+  @return $selectors;
+}
+
 // Appends an option suffix to the target class of each selector
 // Only the final compound selector is modified,
 // so `.parent .w` becomes `.parent .w-100`
 //
 // @selectors The list of selectors to modify
 // @option    The option name to append to the selector as a suffix
+// @validate  Whether to check that each target is a single class
 // @returns   The list of modified selectors
 //
 // @example
@@ -127,20 +157,19 @@ $-media-map: -create-media-queries-map();
 // $selector: -append-option(".parent .w", "100"); -->  ".parent .w-100"
 // $selector: -append-option(".w", "");            -->  ".w"
 // $selector: -append-option(".w", null);          -->  ".w"
-@function -append-option($selectors, $option) {
-  $result: ();
-
+@function -append-option($selectors, $option, $validate: true) {
   @if $option == null or $option == "" {
     @return $selectors;
   }
 
+  @if $validate {
+    $selectors: -assert-targets($selectors, $simple-class: true);
+  }
+
+  $result: ();
+
   @each $selector in $selectors {
     $target: list.nth($selector, -1);
-
-    @if not -is-simple-class($target) {
-      @error "Expected the final selector segment to be a single class, got `#{$target}`.";
-    }
-
     $selector: list.set-nth($selector, -1, "#{$target}-#{$option}");
     $result: list.append($result, $selector, comma);
   }
@@ -153,21 +182,21 @@ $-media-map: -create-media-queries-map();
 //
 // @selectors The list of selectors to modify
 // @variant   The variant name to use as a prefix
+// @validate  Whether to check that each target can receive a variant
 // @returns   The list of modified selectors
 //
 // @example
 // $selector: -prefix-targets(".class", "md");         -->  ".md\:class"
 // $selector: -prefix-targets(".parent .child", "md"); -->  ".parent .md\:child"
-@function -prefix-targets($selectors, $variant) {
+@function -prefix-targets($selectors, $variant, $validate: true) {
+  @if $validate {
+    $selectors: -assert-targets($selectors);
+  }
+
   $result: ();
 
   @each $selector in $selectors {
-    // Sass stores each complex selector as a list; its last item is the target
     $target: list.nth($selector, -1);
-
-    @if not -is-variant-target($target) {
-      @error "Expected the final selector segment to be a single class, got `#{$target}`.";
-    }
 
     // Prefix the target class with the escaped variant separator
     $selector: list.set-nth($selector, -1, string.insert($target, "#{$variant}\\:", 2));
@@ -178,6 +207,7 @@ $-media-map: -create-media-queries-map();
 }
 
 // Applies a state or group variant to the target class of each selector
+// The caller checks the targets with -assert-targets
 //
 // @selectors The list of selectors to modify
 // @variant   The state or group variant name
@@ -189,7 +219,7 @@ $-media-map: -create-media-queries-map();
 @function -append-variant($selectors, $variant) {
   $result: ();
 
-  @each $selector in -prefix-targets($selectors, $variant) {
+  @each $selector in -prefix-targets($selectors, $variant, $validate: false) {
     $target: list.nth($selector, -1);
 
     @if string.index($variant, "group-") == 1 {
@@ -219,12 +249,13 @@ $-media-map: -create-media-queries-map();
 // Inside a selector, the option name is appended to the target class,
 // at the root it is the complete class name
 //
-// @parent  The enclosing selector, or null at the root
-// @option  The option name
-// @returns The list of option selectors
-@function -option-selectors($parent, $option) {
+// @parent   The enclosing selector, or null at the root
+// @option   The option name
+// @validate Whether to check that the enclosing selector can receive a suffix
+// @returns  The list of option selectors
+@function -option-selectors($parent, $option, $validate: true) {
   @if $parent {
-    @return -append-option($parent, $option);
+    @return -append-option($parent, $option, $validate);
   }
 
   @if $option == null or $option == "" {
@@ -235,6 +266,7 @@ $-media-map: -create-media-queries-map();
 }
 
 @mixin options($options, $variants...) {
+  $states: ();
   $media-queries: ();
   $map: ();
 
@@ -247,17 +279,38 @@ $-media-map: -create-media-queries-map();
     @else if $media {
       $media-queries: map.merge($media-queries, $media);
     }
+    @else {
+      $states: list.append($states, $variant);
+    }
   }
 
-  @each $k, $v in $options {
-    $root: -option-selectors(&, $k);
-    $list: ($root);
+  // Print is emitted separately, after the other media queries
+  $print: map.has-key($media-queries, print);
+  $media-queries: map.remove($media-queries, print);
 
-    @each $variant in $variants {
-      @if not map.has-key($-media-map, $variant) {
-        $s: -append-variant($root, $variant);
-        $list: list.join($list, $s);
-      }
+  // Each selector is checked once, where it is first used. Option and variant
+  // names come from the user, so generated selectors need checking too,
+  // but every state variant of an option starts from the same option selectors,
+  // and every media query prefixes the same selectors
+  $check-parent: true;
+
+  @each $k, $v in $options {
+    $root: -option-selectors(&, $k, $check-parent);
+
+    // Every option name is appended to the same enclosing selector,
+    // so it is checked with the first name that adds a suffix
+    @if $k != null and $k != "" {
+      $check-parent: false;
+    }
+
+    @if list.length($states) > 0 {
+      $root: -assert-targets($root);
+    }
+
+    $list: $root;
+
+    @each $state in $states {
+      $list: list.join($list, -append-variant($root, $state));
     }
 
     @at-root #{$list} {
@@ -265,28 +318,40 @@ $-media-map: -create-media-queries-map();
     }
 
     // Keep the value with the selectors: options given as a list of pairs
-    // cannot be looked up by key
-    $map: map.set($map, $k, (selectors: $list, value: $v));
+    // cannot be looked up by key. Each map.set copies the map,
+    // so skip it when there are no media queries to read it
+    @if list.length($media-queries) > 0 {
+      $map: map.set($map, $k, (selectors: $list, value: $v));
+    }
   }
 
-  @each $media-key, $media-query in map.remove($media-queries, print) {
+  // Only the first media query checks the selectors
+  $validate: true;
+
+  @each $media-key, $media-query in $media-queries {
     @media #{$media-query} {
       @each $k, $rule in $map {
-        $s: -prefix-targets(map.get($rule, selectors), $media-key);
+        $s: -prefix-targets(map.get($rule, selectors), $media-key, $validate);
         @at-root #{$s} {
           @content($k, map.get($rule, value));
         }
       }
     }
+
+    $validate: false;
   }
 
   // Print starts from the base selector because interactive states
   // do not apply to printed output
-  @if map.has-key($media-queries, "print") {
+  @if $print {
+    // The first pass checked the enclosing selector for every option name,
+    // and the option selectors too if a state variant or a media query used them
+    $validate: $validate and list.length($states) == 0;
+
     @media print {
       @each $k, $v in $options {
-        $s: -option-selectors(&, $k);
-        $s: -prefix-targets($s, "print");
+        $s: -option-selectors(&, $k, $validate: false);
+        $s: -prefix-targets($s, "print", $validate);
 
         @at-root #{$s} {
           @content($k, $v);
