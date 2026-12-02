@@ -148,7 +148,17 @@ $-media-map: -create-media-queries-map() !default;
   @return $result;
 }
 
-@function -append-variant($selectors, $variant, $is-media-query: false) {
+// Prefixes the target class of each selector with a variant name
+// Media variants use this directly; state and group variants build on it
+//
+// @selectors The list of selectors to modify
+// @variant   The variant name to use as a prefix
+// @returns   The list of modified selectors
+//
+// @example
+// $selector: -prefix-targets(".class", "md");         -->  ".md\:class"
+// $selector: -prefix-targets(".parent .child", "md"); -->  ".parent .md\:child"
+@function -prefix-targets($selectors, $variant) {
   $result: ();
 
   @each $selector in $selectors {
@@ -160,28 +170,43 @@ $-media-map: -create-media-queries-map() !default;
     }
 
     // Prefix the target class with the escaped variant separator
-    //    .class -> .focus\:class
-    $target: string.insert($target, "#{$variant}\\:", 2);
+    $selector: list.set-nth($selector, -1, string.insert($target, "#{$variant}\\:", 2));
+    $result: list.append($result, $selector, comma);
+  }
+
+  @return $result;
+}
+
+// Applies a state or group variant to the target class of each selector
+//
+// @selectors The list of selectors to modify
+// @variant   The state or group variant name
+// @returns   The list of modified selectors
+//
+// @example
+// $selector: -append-variant(".class", "focus");       -->  ".focus\:class:focus"
+// $selector: -append-variant(".class", "group-hover"); -->  ".group:hover .group-hover\:class"
+@function -append-variant($selectors, $variant) {
+  $result: ();
+
+  @each $selector in -prefix-targets($selectors, $variant) {
+    $target: list.nth($selector, -1);
 
     @if string.index($variant, "group-") == 1 {
-      // Replace the target with the group state
-      //    .cls           -> .group:hover
-      //    .parent .child -> .parent .group:hover
+      // Replace the prefixed target with the group state
+      //    .group-hover\:cls           -> .group:hover
+      //    .parent .group-hover\:child -> .parent .group:hover
       $selector: list.set-nth($selector, -1, ".group:#{string.slice($variant, 7)}");
 
       // Append the prefixed target as a descendant of the group
-      //    .group:hover         -> .group-hover\:cls
+      //    .group:hover         -> .group:hover .group-hover\:cls
       //    .parent .group:hover -> .parent .group:hover .group-hover\:child
       $selector: list.append($selector, $target);
     }
     @else {
-      @if not $is-media-query {
-        // State variants add a pseudo-class; media variants only add a prefix
-        //    .focus\:class:focus
-        $target: $target + ":" + $variant;
-      }
-
-      $selector: list.set-nth($selector, -1, $target);
+      // State variants add a pseudo-class
+      //    .focus\:class -> .focus\:class:focus
+      $selector: list.set-nth($selector, -1, $target + ":" + $variant);
     }
 
     $result: list.append($result, $selector, comma);
@@ -190,7 +215,26 @@ $-media-map: -create-media-queries-map() !default;
   @return $result;
 }
 
-@mixin -options($options, $variants...) {
+// Returns the selectors for an option
+// Inside a selector, the option name is appended to the target class,
+// at the root it is the complete class name
+//
+// @parent  The enclosing selector, or null at the root
+// @option  The option name
+// @returns The list of option selectors
+@function -option-selectors($parent, $option) {
+  @if $parent {
+    @return -append-option($parent, $option);
+  }
+
+  @if $option == null or $option == "" {
+    @error "Root options must use non-empty class names.";
+  }
+
+  @return selector.parse(".#{$option}");
+}
+
+@mixin options($options, $variants...) {
   $media-queries: ();
   $map: ();
 
@@ -206,7 +250,7 @@ $-media-map: -create-media-queries-map() !default;
   }
 
   @each $k, $v in $options {
-    $root: -append-option(&, $k);
+    $root: -option-selectors(&, $k);
     $list: ($root);
 
     @each $variant in $variants {
@@ -220,25 +264,17 @@ $-media-map: -create-media-queries-map() !default;
       @content($k, $v);
     }
 
-    $map: map.set($map, $k, $list);
+    // Keep the value with the selectors: options given as a list of pairs
+    // cannot be looked up by key
+    $map: map.set($map, $k, (selectors: $list, value: $v));
   }
 
-  @if list.length($media-queries) {
-    @each $media-key, $media-query in $media-queries {
-      @if $media-key != "print" {
-        @media #{$media-query} {
-          @each $k, $selectors in $map {
-            $s: -append-variant($selectors, $media-key, true);
-            @at-root #{$s} {
-              $v: null;
-
-              @if meta.type-of($options) == map {
-                $v: map.get($options, $k);
-              }
-
-              @content($k, $v);
-            }
-          }
+  @each $media-key, $media-query in map.remove($media-queries, print) {
+    @media #{$media-query} {
+      @each $k, $rule in $map {
+        $s: -prefix-targets(map.get($rule, selectors), $media-key);
+        @at-root #{$s} {
+          @content($k, map.get($rule, value));
         }
       }
     }
@@ -249,8 +285,8 @@ $-media-map: -create-media-queries-map() !default;
   @if map.has-key($media-queries, "print") {
     @media print {
       @each $k, $v in $options {
-        $s: -append-option(&, $k);
-        $s: -append-variant($s, "print", true);
+        $s: -option-selectors(&, $k);
+        $s: -prefix-targets($s, "print");
 
         @at-root #{$s} {
           @content($k, $v);
@@ -268,74 +304,10 @@ $-media-map: -create-media-queries-map() !default;
     @error "variants() must be included inside a selector.";
   }
 
-  $media-queries: ();
-
-  // The current selector is always included as the base variant
-  $selectors: (&);
-
-  @each $variant in $variants {
-    $media: map.get($-media-map, $variant);
-
-    @if not $media {
-      // Add a state or group variant alongside the base selector
-      $s: -append-variant(&, $variant);
-      $selectors: list.join($selectors, $s);
-    }
-    @else if meta.type-of($media) == "string" {
-      $media-queries: map.set($media-queries, $variant, $media);
-    }
-    @else {
-      $media-queries: map.merge($media-queries, $media);
-    }
-  }
-
-  @at-root #{$selectors} {
+  // A null option leaves the selector unchanged,
+  // so a single null option emits the variants of the selector itself
+  @include options((null: null), $variants...) using ($k, $v) {
     @content;
-  }
-
-  @if list.length($media-queries) {
-    @each $key, $value in $media-queries {
-      @if $key != "print" {
-        @media #{$value} {
-          $s: -append-variant($selectors, $key, /* $is-media-query: */ true);
-          @at-root #{$s} {
-            @content;
-          }
-        }
-      }
-    }
-  }
-
-  // Print starts from the base selector because interactive states
-  // do not apply to printed output
-  @if map.has-key($media-queries, "print") {
-    @media print {
-      $s: -append-variant(&, "print", true);
-      @at-root #{$s} {
-        @content;
-      }
-    }
-  }
-}
-
-@mixin options($options, $variants...) {
-  @if & {
-    @include -options($options, $variants...) using ($k, $v) {
-      @content($k, $v);
-    }
-  }
-  @else {
-    @each $key, $value in $options {
-      @if $key == null or $key == "" {
-        @error "Root options must use non-empty class names.";
-      }
-
-      .#{$key} {
-        @include variants($variants...) {
-          @content($key, $value);
-        }
-      }
-    }
   }
 }
 

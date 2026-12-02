@@ -127,6 +127,38 @@ test("group variants combine with media variants", () => {
   );
 });
 
+test("media variants named with group- only add a class prefix", () => {
+  const actual = compile(
+    `
+      .x {
+        @include utilities.variants(responsive, group-landscape) {
+          color: red;
+        }
+      }
+    `,
+    "(group-sm: 400px)",
+    `(group-landscape: "(orientation: landscape)")`,
+  );
+
+  assert.equal(
+    actual,
+    String.raw`.x {
+  color: red;
+}
+
+@media (min-width: 400px) {
+  .group-sm\:x {
+    color: red;
+  }
+}
+@media (orientation: landscape) {
+  .group-landscape\:x {
+    color: red;
+  }
+}`,
+  );
+});
+
 test("built-in media variants generate their query and class prefix", () => {
   const variants = new Map([
     ["light", "(prefers-color-scheme: light)"],
@@ -480,6 +512,39 @@ test("options preserves list values in responsive variants", () => {
   );
 });
 
+test("options passes paired list values to media variants", () => {
+  const actual = compile(
+    `
+      .order {
+        @include utilities.options((first -1, last 9999), responsive) using ($key, $value) {
+          order: $value;
+        }
+      }
+    `,
+    "(phone: 400px)",
+  );
+
+  assert.equal(
+    actual,
+    String.raw`.order-first {
+  order: -1;
+}
+
+.order-last {
+  order: 9999;
+}
+
+@media (min-width: 400px) {
+  .phone\:order-first {
+    order: -1;
+  }
+  .phone\:order-last {
+    order: 9999;
+  }
+}`,
+  );
+});
+
 test("options treats an empty key as an unsuffixed selector", () => {
   const actual = compile(`
     .text {
@@ -533,6 +598,37 @@ test("root options uses map keys as complete class names", () => {
 
 .invisible {
   visibility: hidden;
+}`,
+  );
+});
+
+test("root options emits media variants after all base rules", () => {
+  const actual = compile(
+    `
+      @include utilities.options((visible: visible, invisible: hidden), responsive) using ($key, $value) {
+        visibility: $value;
+      }
+    `,
+    "(phone: 400px)",
+  );
+
+  assert.equal(
+    actual,
+    String.raw`.visible {
+  visibility: visible;
+}
+
+.invisible {
+  visibility: hidden;
+}
+
+@media (min-width: 400px) {
+  .phone\:visible {
+    visibility: visible;
+  }
+  .phone\:invisible {
+    visibility: hidden;
+  }
 }`,
   );
 });
