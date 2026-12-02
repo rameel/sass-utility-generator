@@ -67,7 +67,7 @@ $custom-media-queries: () !default;
   @return map.set($map, responsive, $responsive);
 }
 
-$-media-map: -create-media-queries-map() !default;
+$-media-map: -create-media-queries-map();
 
 // Returns whether the target consists of exactly one class selector
 //
