@@ -244,16 +244,12 @@ $-media-map: -create-media-queries-map() !default;
     $map: map.set($map, $k, (selectors: $list, value: $v));
   }
 
-  @if list.length($media-queries) {
-    @each $media-key, $media-query in $media-queries {
-      @if $media-key != "print" {
-        @media #{$media-query} {
-          @each $k, $rule in $map {
-            $s: -append-variant(map.get($rule, selectors), $media-key, true);
-            @at-root #{$s} {
-              @content($k, map.get($rule, value));
-            }
-          }
+  @each $media-key, $media-query in map.remove($media-queries, print) {
+    @media #{$media-query} {
+      @each $k, $rule in $map {
+        $s: -append-variant(map.get($rule, selectors), $media-key, true);
+        @at-root #{$s} {
+          @content($k, map.get($rule, value));
         }
       }
     }
