@@ -83,12 +83,8 @@ $-media-map: -create-media-queries-map();
 // For example, `.button` is a simple-class target,
 // while `.button.active` and `.button:hover` are not
 @function -is-simple-class($selector) {
-  @if meta.type-of($selector) != "string" {
-    @return false;
-  }
-
-  $simple-selectors: selector.simple-selectors($selector);
-  @return list.length($simple-selectors) == 1 and string.index($selector, ".") == 1;
+  // A variant target without pseudo-classes is a single class
+  @return -is-variant-target($selector) and list.length(selector.simple-selectors($selector)) == 1;
 }
 
 // Returns whether the target can receive a variant prefix
@@ -135,11 +131,11 @@ $-media-map: -create-media-queries-map();
 // $selector: -append-option(".w", "");            -->  ".w"
 // $selector: -append-option(".w", null);          -->  ".w"
 @function -append-option($selectors, $option) {
-  $result: ();
-
   @if $option == null or $option == "" {
     @return $selectors;
   }
+
+  $result: ();
 
   @each $selector in $selectors {
     $target: list.nth($selector, -1);
