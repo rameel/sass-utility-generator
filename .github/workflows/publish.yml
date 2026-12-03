@@ -47,7 +47,7 @@ jobs:
         run: pnpm test
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
@@ -55,6 +55,6 @@ jobs:
       # Publishing goes last: npm never accepts the same version again, so a failed
       # run can be restarted only if nothing has been published yet.
       - name: Publish package
-        run: |
-          npm_tag=$(node -p "require('./package.json').version.split('+')[0].includes('-') ? 'beta' : 'latest'")
-          npm publish --access public --tag "$npm_tag"
+        run: npm publish --access public --tag "$NPM_TAG"
+        env:
+          NPM_TAG: ${{ contains(github.ref_name, '-') && 'beta' || 'latest' }}
