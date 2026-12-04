@@ -38,6 +38,17 @@ function compile(source, breakpoints, media_queries) {
   return result.css.trim();
 }
 
+const built_in_media = new Map([
+  ["light", "(prefers-color-scheme: light)"],
+  ["dark", "(prefers-color-scheme: dark)"],
+  ["pointer", "(pointer: fine)"],
+  ["touch", "(pointer: coarse)"],
+  ["contrast", "(prefers-contrast: more)"],
+  ["reduce", "(prefers-reduced-motion: reduce)"],
+  ["motion", "(prefers-reduced-motion: no-preference)"],
+  ["print", "print"],
+]);
+
 function expected_media_variant(variant, query) {
   return String.raw`.x {
   color: red;
@@ -160,17 +171,7 @@ test("media variants named with group- only add a class prefix", () => {
 });
 
 test("built-in media variants generate their query and class prefix", () => {
-  const variants = new Map([
-    ["light", "(prefers-color-scheme: light)"],
-    ["dark", "(prefers-color-scheme: dark)"],
-    ["pointer", "(pointer: fine)"],
-    ["touch", "(pointer: coarse)"],
-    ["contrast", "(prefers-contrast: more)"],
-    ["reduce", "(prefers-reduced-motion: reduce)"],
-    ["motion", "(prefers-reduced-motion: no-preference)"],
-  ]);
-
-  for (const [variant, query] of variants) {
+  for (const [variant, query] of built_in_media) {
     const actual = compile(`
       .x {
         @include utilities.variants(${variant}) {
@@ -242,19 +243,7 @@ test("responsive uses the default breakpoint map", () => {
 });
 
 test("reserved breakpoint names are rejected", () => {
-  const reservedNames = [
-    "responsive",
-    "light",
-    "dark",
-    "pointer",
-    "touch",
-    "contrast",
-    "reduce",
-    "motion",
-    "print",
-  ];
-
-  for (const name of reservedNames) {
+  for (const name of ["responsive", ...built_in_media.keys()]) {
     assert.throws(
       () => compile("", `(${name}: 900px)`),
       new RegExp(`Breakpoint \`${name}\` conflicts with a media variant\\.`),
@@ -353,13 +342,7 @@ test("responsive combines with pseudo variants", () => {
 });
 
 test("media shorthands generate the corresponding variants", () => {
-  const shorthands = new Map([
-    ["light", "(prefers-color-scheme: light)"],
-    ["dark", "(prefers-color-scheme: dark)"],
-    ["print", "print"],
-  ]);
-
-  for (const [mixin, query] of shorthands) {
+  for (const mixin of ["light", "dark", "print"]) {
     const actual = compile(`
       .x {
         @include utilities.${mixin}() {
@@ -368,7 +351,9 @@ test("media shorthands generate the corresponding variants", () => {
       }
     `);
 
-    assert.equal(actual, expected_media_variant(mixin, query), mixin);
+    const expected = expected_media_variant(mixin, built_in_media.get(mixin));
+
+    assert.equal(actual, expected, mixin);
   }
 });
 
