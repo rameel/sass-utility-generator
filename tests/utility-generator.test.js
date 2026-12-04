@@ -649,22 +649,8 @@ test("options combines pseudo, responsive, and print variants", () => {
   );
 });
 
-test("variants rejects selectors whose target is not a class", () => {
-  assert.throws(
-    () =>
-      compile(`
-        button {
-          @include utilities.variants(hover) {
-            color: red;
-          }
-        }
-      `),
-    /Expected the final selector segment to be a single class/,
-  );
-});
-
-test("variants rejects compound classes and pseudo-elements", () => {
-  for (const selector of [".x.active", ".x::before"]) {
+test("variants rejects selectors whose target is not a single class", () => {
+  for (const selector of ["button", ".x.active", ".x::before"]) {
     assert.throws(
       () =>
         compile(`
