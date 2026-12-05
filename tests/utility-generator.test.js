@@ -224,22 +224,38 @@ test("responsive uses the default breakpoint map", () => {
     }
   `);
 
-  const queries = [...actual.matchAll(/@media ([^{]+)\s+\{/g)].map((match) =>
-    match[1].trim(),
-  );
-  const prefixes = [...actual.matchAll(/\.([a-z]+)\\:x/g)].map(
-    (match) => match[1],
-  );
+  assert.equal(
+    actual,
+    String.raw`.x {
+  color: red;
+}
 
-  assert.deepEqual(queries, [
-    "(min-width: 576px)",
-    "(min-width: 768px)",
-    "(min-width: 992px)",
-    "(min-width: 1200px)",
-    "(min-width: 1400px)",
-  ]);
-  assert.deepEqual(prefixes, ["sm", "md", "lg", "xl", "xxl"]);
-  assert.doesNotMatch(actual, /\.xs\\:x/);
+@media (min-width: 576px) {
+  .sm\:x {
+    color: red;
+  }
+}
+@media (min-width: 768px) {
+  .md\:x {
+    color: red;
+  }
+}
+@media (min-width: 992px) {
+  .lg\:x {
+    color: red;
+  }
+}
+@media (min-width: 1200px) {
+  .xl\:x {
+    color: red;
+  }
+}
+@media (min-width: 1400px) {
+  .xxl\:x {
+    color: red;
+  }
+}`,
+  );
 });
 
 test("reserved breakpoint names are rejected", () => {
