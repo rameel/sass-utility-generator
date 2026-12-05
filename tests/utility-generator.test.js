@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath as file_url_to_path } from "node:url";
+import { resolve } from "node:path";
 import { compileString as compile_sass } from "sass";
 
-const project_root = resolve(dirname(file_url_to_path(import.meta.url)), "..");
+const project_root = resolve(import.meta.dirname, "..");
 
 function compile(source, breakpoints, media_queries) {
   const settings = [];
